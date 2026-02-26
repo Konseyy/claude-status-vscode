@@ -10,35 +10,29 @@ let statusBarItem: vscode.StatusBarItem;
 let timer: ReturnType<typeof setInterval> | undefined;
 
 function refresh(): void {
-	execFile('bash', [SCRIPT_PATH], { timeout: 10_000 }, (err, stdout) => {
-		const text = stdout?.trim();
-		if (err || !text) {
-			statusBarItem.text = '$(pulse) Claude: --';
-		} else {
-			statusBarItem.text = `$(hubot) ${text}`;
-		}
-		statusBarItem.show();
-	});
+  execFile('bash', [SCRIPT_PATH], { timeout: 10_000 }, (err, stdout) => {
+    const text = stdout?.trim();
+    statusBarItem.text = `$(sparkle) Claude: ${err || !text ? '--' : `${text}`}`;
+    statusBarItem.show();
+  });
 }
 
 export function activate(context: vscode.ExtensionContext) {
-	statusBarItem = vscode.window.createStatusBarItem(
-		vscode.StatusBarAlignment.Left,
-		100,
-	);
-	statusBarItem.tooltip = 'Claude Code Usage';
-	context.subscriptions.push(statusBarItem);
+  statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
+  statusBarItem.tooltip = 'Claude Code Usage — Click to focus';
+  statusBarItem.command = 'claude-vscode.focus';
+  context.subscriptions.push(statusBarItem);
 
-	refresh();
-	timer = setInterval(refresh, REFRESH_INTERVAL_MS);
+  refresh();
+  timer = setInterval(refresh, REFRESH_INTERVAL_MS);
 
-	const cmd = vscode.commands.registerCommand('claude-status.refresh', refresh);
-	context.subscriptions.push(cmd);
+  const cmd = vscode.commands.registerCommand('claude-status.refresh', refresh);
+  context.subscriptions.push(cmd);
 }
 
 export function deactivate() {
-	if (timer) {
-		clearInterval(timer);
-		timer = undefined;
-	}
+  if (timer) {
+    clearInterval(timer);
+    timer = undefined;
+  }
 }
