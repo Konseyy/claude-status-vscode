@@ -1,26 +1,44 @@
-// The module 'vscode' contains the VS Code extensibility API
-// Import the module and reference it with the alias vscode in your code below
 import * as vscode from 'vscode';
+import { execFile } from 'child_process';
+import { homedir } from 'os';
+import { join } from 'path';
 
-// This method is called when your extension is activated
-// Your extension is activated the very first time the command is executed
-export function activate(context: vscode.ExtensionContext) {
+const SCRIPT_PATH = join(homedir(), '.claude', 'statusline', 'usage-status.sh');
+const REFRESH_INTERVAL_MS = 60_000;
 
-	// Use the console to output diagnostic information (console.log) and errors (console.error)
-	// This line of code will only be executed once when your extension is activated
-	console.log('Congratulations, your extension "claude-status" is now active!');
+let statusBarItem: vscode.StatusBarItem;
+let timer: ReturnType<typeof setInterval> | undefined;
 
-	// The command has been defined in the package.json file
-	// Now provide the implementation of the command with registerCommand
-	// The commandId parameter must match the command field in package.json
-	const disposable = vscode.commands.registerCommand('claude-status.helloWorld', () => {
-		// The code you place here will be executed every time your command is executed
-		// Display a message box to the user
-		vscode.window.showInformationMessage('Hello World from Claude Status!');
+function refresh(): void {
+	execFile('bash', [SCRIPT_PATH], { timeout: 10_000 }, (err, stdout) => {
+		const text = stdout?.trim();
+		if (err || !text) {
+			statusBarItem.text = '$(pulse) Claude: --';
+		} else {
+			statusBarItem.text = `$(hubot) ${text}`;
+		}
+		statusBarItem.show();
 	});
-
-	context.subscriptions.push(disposable);
 }
 
-// This method is called when your extension is deactivated
-export function deactivate() {}
+export function activate(context: vscode.ExtensionContext) {
+	statusBarItem = vscode.window.createStatusBarItem(
+		vscode.StatusBarAlignment.Left,
+		100,
+	);
+	statusBarItem.tooltip = 'Claude Code Usage';
+	context.subscriptions.push(statusBarItem);
+
+	refresh();
+	timer = setInterval(refresh, REFRESH_INTERVAL_MS);
+
+	const cmd = vscode.commands.registerCommand('claude-status.refresh', refresh);
+	context.subscriptions.push(cmd);
+}
+
+export function deactivate() {
+	if (timer) {
+		clearInterval(timer);
+		timer = undefined;
+	}
+}
